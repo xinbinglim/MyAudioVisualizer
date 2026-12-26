@@ -3,58 +3,120 @@
 <head>
     <meta charset="UTF-8">
     <title>Audio Visualizer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 20px;
+            align-items: center;
+            font-family: Georgia, serif;
+            color: #f5eaff;
+            background: radial-gradient(circle, #343052, #17152b 75%);
+        }
+        h1 {
+            font-size: 36px;
+            font-weight: normal;
+            color: #d9c9ff;
+            text-shadow: 0 0 15px #bba7ff;
+        }
+        p {
+            color: #b9cbbf;
+            margin-top: -15px;
+        }
+
+        input, audio {
+            max-width: 90%;
+        }
+
+        canvas {
+            width: 90%;
+            max-width: 800px;
+            height: auto;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.04);
+            box-shadow: 0 0 30px rgba(187, 167, 255, 0.15);
+        }
+    </style>
 </head>
 <body>
+    <h1>Audio Visualizer</h1>
+    <p>Upload your own music!</p>
     <input type="file" id="file" accept="audio/*">
     <audio id="audio" controls></audio>
-    <canvas id="canvas" width="800" height="300"></canvas>
-
+    <canvas id="canvas" width="500" height="200"></canvas>
     <script>
         const file = document.getElementById("file");
         const audio = document.getElementById("audio");
         const canvas = document.getElementById("canvas");
         const ctx = canvas.getContext("2d");
-        file.onchange = () =>{
-            if (!file.files.length) return;
-            audio.src = URL.createObjectURL(file.files[0]);
-        }
-
+        
         let audioCtx;
         let analyser;
         let data;
 
-        audio.onplay = () =>{
+        file.onchange = () =>{
+            if (!file.files.length) return;
+            
+            audio.src = URL.createObjectURL(file.files[0]);
+            audio.load()
+        }
+
+        audio.onplay = async () =>{
             if (!audioCtx) {
                 audioCtx = new AudioContext();
                 const source = audioCtx.createMediaElementSource(audio);
                 analyser = audioCtx.createAnalyser();
-
+                analyser.fftSize = 128;
+                analyser.smoothingTimeConstant = 0.8;
                 source.connect(analyser);
                 analyser.connect(audioCtx.destination);
 
-                analyser.fftSize = 128;
                 data = new Uint8Array(analyser.frequencyBinCount);
-                draw();
             }
-            audioCtx.resume();
+            await audioCtx.resume();
         };
         function draw(){
-            analyser.getByteFrequencyData(data);
+            requestAnimationFrame(draw);
+            
             ctx.clearRect(0,0,canvas.width, canvas.height);
+            
+            if (!analyser) return;
+
+            analyser.getByteFrequencyData(data);
             const barWidth = canvas.width / data.length;
-            ctx.fillStyle = "pink";
+            
+            const gradient = ctx.createLinearGradient(0, canvas.height, 0 ,0);
+            
+            gradient.addColorStop(0, "#a6ebcb");
+            gradient.addColorStop(0.5, "#bba7ff");
+            gradient.addColorStop(1, "#f4bbd4");
+
+            ctx.fillStyle = gradient;
+            ctx.shadowColor = "#bba7ff";
+            ctx.shadowBlur = 15;
+
             for (let i = 0; i < data.length; i++){
                 const height = data[i];
-                ctx.fillStyle = `hsl(${i / data.length * 360 + 5}, 80%, 60%)`;
+            
                 ctx.fillRect(
                     i * barWidth,
                     canvas.height - height,
-                    barWidth - 1,
+                    barWidth - 3,
                     height
                 );
             }
-            requestAnimationFrame(draw);
+
+            ctx.shadowBlur = 0;
+            
         }
+        draw();
     </script>
 </body>
 </html>
